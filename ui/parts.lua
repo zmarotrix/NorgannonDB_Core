@@ -486,6 +486,7 @@ function UI.ItemSlot(parent, size)
     mask:SetTexture(TEX.iconMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetAllPoints(b.icon)
     b.icon:AddMaskTexture(mask)
+    b.mask = mask
   end
   local function over(name, layer, sub)
     local t = UI.Smooth(b:CreateTexture(nil, layer, nil, sub))
@@ -505,6 +506,61 @@ function UI.ItemSlot(parent, size)
   b.count = UI.Text(b, "bold", 12, WHITE, "OVERLAY")
   b.count:SetPoint("BOTTOMRIGHT", -2, 2)
 
+  -- what's had so far, rising over a dimmed icon (1.40)
+  local function fillTo(at)
+    b.at = at
+    b.full:SetHeight(math.max(.01, size * at))
+    b.full:SetTexCoord(.07, .93, .93 - .86 * at, .93)
+    b.full:SetShown(at > 0)
+  end
+  local function rise(self, elapsed)
+    self.time = self.time + elapsed
+    local share = math.min(1, self.time / .3)
+    fillTo(self.from + (self.goal - self.from) * (1 - (1 - share) ^ 3))
+    if share >= 1 then self:SetScript("OnUpdate", nil) end
+  end
+  ---What's had of what's needed: the icon fills from its foot, and have/need stands in its corner. nil takes it away.
+  function b:SetNeed(have, need)
+    self.need = need
+    if not need then
+      self:SetScript("OnUpdate", nil)
+      if self.full then self.full:Hide() end
+      self.icon:SetVertexColor(1, 1, 1)
+      self.count:SetTextColor(1, 1, 1)
+      self.count:SetText("")
+      return
+    end
+    have = have or 0
+    if not self.full then
+      self.full = UI.Smooth(self:CreateTexture(nil, "ARTWORK", nil, 1))
+      self.full:SetPoint("BOTTOMLEFT")
+      self.full:SetPoint("BOTTOMRIGHT")
+      if self.mask and self.full.AddMaskTexture then self.full:AddMaskTexture(self.mask) end
+      self.setting:SetDrawLayer("ARTWORK", 2)
+      self.rim:SetDrawLayer("ARTWORK", 3)
+      fillTo(0)
+    end
+    self.full:SetTexture(self.item and Core.In("C_Item", "GetItemIconByID", self.item) or nil)
+    self.icon:SetVertexColor(.36, .36, .36)
+    local c = have >= need and C.good or C.text
+    self.count:SetTextColor(c[1], c[2], c[3])
+    self.count:SetText(have .. "/" .. need)
+    local goal = need > 0 and math.max(0, math.min(1, have / need)) or 1
+    if self:IsVisible() and goal ~= self.at then
+      self.from, self.goal, self.time = self.at, goal, 0
+      self:SetScript("OnUpdate", rise)
+    else
+      self:SetScript("OnUpdate", nil)
+      fillTo(goal)
+    end
+  end
+  b:SetScript("OnHide", function(self)
+    if self:GetScript("OnUpdate") then
+      self:SetScript("OnUpdate", nil)
+      fillTo(self.goal)
+    end
+  end)
+
   local function paint(item)
     if b.item ~= item then return end
     local quality = item and Core.In("C_Item", "GetItemQualityByID", item)
@@ -514,6 +570,7 @@ function UI.ItemSlot(parent, size)
     b.icon:SetTexture(item and Core.In("C_Item", "GetItemIconByID", item) or nil)
   end
   function b:SetItem(item, count)
+    if item ~= self.item and self.need then self:SetNeed(nil) end
     self.item = item
     self.count:SetText(count and count > 1 and tostring(count) or "")
     self.icon:SetShown(item ~= nil)
@@ -676,6 +733,99 @@ function UI.Confirm(q)
   f:Check()
   f:SetHeight(math.floor(ASK_HEAD + 14 + (f.text:GetStringHeight() or 18) + (q.input and 36 or 0) + ASK_FOOT + 8))
   f:Show()
-  if q.input then f.input:SetFocus() end
+  if q.input then
+    f.input:SetFocus()
+    f.input.edit:HighlightText()      -- ready to be typed over
+  end
+  return f
+end
+
+-------------------------------------------------------------------------------------------
+-- Empty, copy box
+-------------------------------------------------------------------------------------------
+
+---What an empty page says, with the button that does something about it (1.40): UI.Empty(parent, text[, button, onClick]).
+---In the middle of parent; :Set(text[, button, onClick]), and Show and Hide it.
+function UI.Empty(parent, text, button, onClick)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetPoint("CENTER")
+  f:SetSize(280, 40)
+  f.text = UI.Text(f, "body", 14, C.muted)
+  f.text:SetPoint("TOP")
+  f.text:SetWidth(280)
+  f.text:SetWordWrap(true)
+  f.text:SetJustifyH("CENTER")
+  f.button = UI.Button(f, "", "accent", function() if f.run then f.run() end end)
+  f.button:SetPoint("TOP", f.text, "BOTTOM", 0, -12)
+  function f:Set(words, label, run)
+    self.text:SetText(words or "")
+    self.run = run
+    self.button:SetShown(label ~= nil)
+    if label then self.button:SetLabel(label) end
+    self:SetHeight(math.floor((self.text:GetStringHeight() or 18) + (label and 36 or 0)))
+  end
+  f:Set(text, button, onClick)
+  return f
+end
+
+local COPY_W, COPY_MIN, COPY_MAX = 440, 30, 220
+local copy
+
+local function buildCopy()
+  local f = UI.Window({ name = "NorgannonCoreCopy", addon = "core", width = COPY_W, height = 160, strata = "FULLSCREEN_DIALOG" })
+  f.powered:Hide()
+  f.hint = UI.Text(f.body, "body", 13, C.muted)
+  f.hint:SetPoint("TOPLEFT", 16, -12)
+  f.hint:SetText("Press Ctrl+C to copy.")
+  f.pane = UI.Pane(f.body)
+  f.pane:SetPoint("TOPLEFT", 14, -34)
+  f.pane:SetPoint("BOTTOMRIGHT", -14, 14)
+  f.area = UI.ScrollArea(f.pane)
+  f.area:SetPoint("TOPLEFT", 6, -6)
+  f.area:SetPoint("BOTTOMRIGHT", -8, 6)
+  local edit = CreateFrame("EditBox", nil, f.area.content)
+  f.edit = edit
+  edit:SetMultiLine(true)
+  edit:SetAutoFocus(false)
+  edit:SetFontObject(UI.Font("body", 13))
+  edit:SetTextColor(C.text[1], C.text[2], C.text[3])
+  edit:SetPoint("TOPLEFT")
+  edit:SetWidth(COPY_W - 44)
+  edit:SetScript("OnEscapePressed", function() f:Hide() end)
+  -- it's for copying: what's typed is put back
+  edit:SetScript("OnTextChanged", function(self, user)
+    if not user then return end
+    self:SetText(f.words or "")
+    self:HighlightText()
+  end)
+  edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  -- copied: it goes away once the key is up, after the client has taken the text
+  edit:SetScript("OnKeyUp", function(_, key)
+    if key == "C" and (IsControlKeyDown() or f.ctrl) then f:Hide() end
+    f.ctrl = nil
+  end)
+  edit:SetScript("OnKeyDown", function(_, key) if key == "C" then f.ctrl = IsControlKeyDown() and true or nil end end)
+  return f
+end
+
+---Shows text ready to copy, all of it selected (1.40): UI.CopyBox(text[, title[, addon]]). Ctrl+C closes it.
+function UI.CopyBox(text, title, addon)
+  copy = copy or buildCopy()
+  local f = copy
+  f.words = tostring(text or "")
+  f:SetAccent(addon or "core")
+  local info = Core:GetAddonInfo(addon or "core")
+  f:SetTitle(title or info and info.name or "Copy")
+  local _, lines = f.words:gsub("\n", "\n")
+  -- about 60 characters to a line
+  local rows = lines + 1 + math.floor(#f.words / 60)
+  local h = math.max(COPY_MIN, math.min(COPY_MAX, rows * 16 + 14))
+  f:SetHeight(ASK_HEAD + 34 + h + 14)
+  f.edit:SetText(f.words)
+  f.area.content:SetHeight(math.max(h - 12, rows * 16))
+  f.area:SetVerticalScroll(0)
+  f:Show()
+  f.edit:SetFocus()
+  f.edit:HighlightText()
   return f
 end

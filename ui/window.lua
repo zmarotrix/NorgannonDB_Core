@@ -185,6 +185,15 @@ function UI.Window(opts)
     self.mark:SetTexture(UI.MarkPath(key))
     for _, widget in ipairs(self._accentWidgets) do widget:ApplyAccent(c) end
   end
+  ---A place in the header, width wide, for a search box or a button (1.40). Each one asked for sits left of the last.
+  function f:HeaderSlot(width)
+    local slot = CreateFrame("Frame", nil, header)
+    slot:SetSize(width or 160, 28)
+    slot:SetPoint("RIGHT", self.lastSlot or self.powered, "LEFT", self.lastSlot and -8 or -14, 0)
+    self.lastSlot = slot
+    return slot
+  end
+
   ---Lets the player fold the window to its header, with a button beside the close button (1.39).
   function f:AllowMinimize()
     if self.fold then return self.fold end

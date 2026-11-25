@@ -31,6 +31,7 @@ UI.TEX = {
   sideGlow = MEDIA .. "ui\\side-glow", sideSeam = MEDIA .. "ui\\side-seam", sideMark = MEDIA .. "ui\\side-mark",
   bottomFill = MEDIA .. "ui\\bottom-fill", bottomFace = MEDIA .. "ui\\bottom-face", bottomRim = MEDIA .. "ui\\bottom-rim",   -- build_parts.py
   bottomSeam = MEDIA .. "ui\\bottom-seam", iconRim = MEDIA .. "ui\\icon-rim", grip = MEDIA .. "ui\\grip",
+  iconRing = MEDIA .. "ui\\icon-ring", markRing = MEDIA .. "ui\\mark-ring",
   loadRing = MEDIA .. "ui\\load-ring",
   iconMask = MEDIA .. "ui\\icon-mask", iconFrame = MEDIA .. "ui\\icon-frame",
   sword = MEDIA .. "ui\\sword", bag = MEDIA .. "ui\\bag",

@@ -316,6 +316,7 @@ local function buildParts(w, page)
     slot:SetItem(id, id == 2589 and 20 or 1)
     placeInRow(slot, previous, s, 8, -10)
     previous = slot
+    if id == 2592 then slot:SetNeed(7, 20) end
     page.slot = page.slot or slot
   end
   local empty = UI.ItemSlot(page, 34)
@@ -333,11 +334,17 @@ local function buildParts(w, page)
       onYes = function() answer:SetText("Deleted (not really)") end, onNo = function() answer:SetText("Kept") end })
   end)
   b2:SetPoint("LEFT", b, "RIGHT", 8, 0)
+  local b3 = UI.Button(page, "Copy", "quiet", function() UI.CopyBox("Some text to copy", "Copy this", w.addon) end)
+  b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
   local help = UI.Help(page, "Help", "Says what's beside it.")
-  help:SetPoint("LEFT", b2, "RIGHT", 12, 0)
+  help:SetPoint("LEFT", b3, "RIGHT", 12, 0)
   answer:SetPoint("LEFT", help, "RIGHT", 12, 0)
   local spinner = UI.Spinner(page, "Loading")
   spinner:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 14, -18)
+  local hole = UI.Pane(page)
+  hole:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 90, -14)
+  hole:SetSize(270, 84)
+  UI.Empty(hole, "Nothing here yet.", "Fill it", function() answer:SetText("Filled") end)
 
   -- column heads over a list, sorted by clicking them
   local right = UI.Pane(page)
@@ -453,11 +460,17 @@ local function sampleWindow(w)
   text:SetPoint("TOPLEFT", 16, -14)
   local items = {}
   for i, d in ipairs(SIDE_ICONS) do
-    items[i] = { key = d[1], label = d[2], icon = "Interface\\Icons\\" .. d[3], tip = "A page of this window" }
+    items[i] = { key = d[1], label = d[2], divider = i == 4, caption = i == 4 and "186" or nil, icon = "Interface\\Icons\\" .. d[3], tip = "A page of this window" }
   end
   f.side = UI.SideTabs(f, items, function(key) text:SetText("Side tab: " .. key) end, { saved = {} })
   f.side:Select("quests", true)
   f.side:SetCount("mail", 3)
+  f.side:SetProgress("craft", .62)
+  f.side:SetDot("bags", true)
+  local find = UI.Search(f:HeaderSlot(110), "Find")
+  find:SetPoint("LEFT")
+  find:SetPoint("RIGHT")
+  f.powered:Hide()
   f.bottom = UI.BottomTabs(f, { { key = "buy", label = "Merchant" }, { key = "back", label = "Buyback" }, { key = "off", label = "Turned off" } },
     function(key) text:SetText("Bottom tab: " .. key) end)
   f.bottom:Select("buy", true)

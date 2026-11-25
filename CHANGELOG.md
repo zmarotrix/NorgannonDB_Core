@@ -2,6 +2,11 @@
 
 Earlier versions are in the git history.
 
+## 1.40.0 (2026-11-25)
+
+- For add-ons: side tabs can have a divider above them, a caption, a dot and a ring of progress, and a list that changes (`:SetItems`). `UI.ItemSlot:SetNeed(have, need)` fills an item's icon as you gather it. `window:HeaderSlot(width)` is a place in the title bar. `UI.Empty` is what an empty page says, with the button that helps. `UI.CopyBox` shows text ready to copy.
+- A question's text field starts with its text selected.
+
 ## 1.39.2 (2026-11-25)
 
 - **Even digits.** Numbers in text are now all one height and one width, so prices, levels and columns line up. They're Alegreya Sans's own digits, the ones it keeps for tables.

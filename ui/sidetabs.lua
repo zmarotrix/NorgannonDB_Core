@@ -10,6 +10,8 @@
 -- Right-click a tab to move it or hide it. The order and what's hidden are kept in opts.saved = { order = {}, hidden = {} };
 -- without it the tabs stay as they are given. A hidden page still opens with :Select.
 --
+-- An item may also have divider = true (a line above it) and a caption (a word or a number under its icon) (1.40).
+--
 -- The tabs wait tucked behind the window's edge, in its shadow; the one selected slides out, takes the window's own colour
 -- at its height, and is lit by the accent (art: tools/brand/build_sidetabs.py).
 
@@ -22,6 +24,8 @@ local TUCK = 6                       -- how far a waiting tab is behind the wind
 local SPARE = 8                      -- what the art has round the tab for its shadow
 local GAP, GAP_MIN, TOP, TOP_MIN, FOOT = 3, -1, 58, 48, 12
 local SLIDE = .14
+local DIVIDER = 11                   -- the room a divider takes
+local CAPTION_UP, RING = 5, ICON + 8
 local FLASHES, FLASH_TIME = 3, .9
 
 local function tooltip(self)
@@ -126,7 +130,6 @@ local function newTab(bar, item)
   t.icon = UI.Smooth(t:CreateTexture(nil, "ARTWORK"))
   t.icon:SetSize(ICON, ICON)
   t.icon:SetPoint("CENTER", 3, 0)
-  t.icon:SetTexture(item.icon)
   if not item.mark then
     t.icon:SetTexCoord(.07, .93, .07, .93)
     -- round corners, in a cut setting
@@ -180,10 +183,61 @@ local function newTab(bar, item)
   return t
 end
 
+-- what an item says that may change: its icon and its caption
+local function dress(t, item)
+  t.item = item
+  t.icon:SetTexture(item.icon)
+  local caption = item.caption and tostring(item.caption) or ""
+  if caption ~= "" and not t.caption then
+    t.caption = UI.Text(t, "bold", 10, C.muted, "OVERLAY")
+    t.caption:SetPoint("BOTTOM", t, "BOTTOM", 3, 2)
+    t.caption:SetJustifyH("CENTER")
+    t.caption:SetWordWrap(false)
+    t.caption:SetWidth(W - TUCK - 2)
+  end
+  if t.caption then t.caption:SetText(caption) end
+  t.icon:ClearAllPoints()
+  t.icon:SetPoint("CENTER", 3, caption ~= "" and CAPTION_UP or 0)
+end
+
+-- The ring of a tab's progress: the client's own swipe, stopped at a share, over a faint whole ring.
+local function newRing(t)
+  local r = CreateFrame("Frame", nil, t)
+  r:SetSize(RING, RING)
+  r:SetPoint("CENTER", t.icon, "CENTER")
+  local art = t.item.mark and TEX.markRing or TEX.iconRing
+  r.track = UI.Smooth(r:CreateTexture(nil, "ARTWORK"))
+  r.track:SetTexture(art)
+  r.track:SetAllPoints()
+  r.sweep = CreateFrame("Cooldown", nil, r, "CooldownFrameTemplate")
+  r.sweep:SetAllPoints()
+  r.sweep:SetDrawEdge(false)
+  r.sweep:SetDrawBling(false)
+  r.sweep:SetHideCountdownNumbers(true)
+  r.sweep:SetReverse(true)                 -- what's done is lit, not what's left
+  r.sweep:EnableMouse(false)
+  function r:Paint(c)
+    self.sweep:SetSwipeTexture(art, c[1], c[2], c[3], 1)
+    local whole = (self.share or 0) >= 1
+    self.track:SetVertexColor(whole and c[1] or 0, whole and c[2] or 0, whole and c[3] or 0, whole and 1 or .6)
+  end
+  function r:SetShare(share)
+    self.share = math.max(0, math.min(1, share))
+    local part = self.share > 0 and self.share < 1
+    self.sweep:SetShown(part)
+    if part then
+      self.sweep:Pause()
+      self.sweep:SetCooldown(GetTime() - 100 * self.share, 100)
+    end
+  end
+  return r
+end
+
 ---Icon tabs on the right of a window. items = { { key, label, icon (texture), tip (text or fn), mark (icon isn't a framed
 ---game icon) } }. onSelect(key). opts = { saved = a table to keep order and hidden tabs in }.
 ---:Select(key, silent), :GetSelected(), :SetCount(key, n or text or nil), :Flash(key), :SetHidden(key, on), :Move(key, by),
----:First() the first tab shown, :Keys() every key in order.
+---:First() the first tab shown, :Keys() every key in order. 1.40: :SetItems(items), :SetCaption(key, text), :SetDot(key, on),
+---:SetProgress(key, 0 to 1, or nil for none).
 function UI.SideTabs(window, items, onSelect, opts)
   opts = opts or {}
   local bar = CreateFrame("Frame", nil, window)
@@ -196,15 +250,30 @@ function UI.SideTabs(window, items, onSelect, opts)
   bar.clip:SetClipsChildren(true)
   bar.tabs, bar.byKey, bar.saved = {}, {}, opts.saved
   bar.accent, bar.lit = C.goldSoft, C.goldSoft
-  for _, item in ipairs(items) do
-    local t = newTab(bar, item)
-    bar.tabs[#bar.tabs + 1] = t
-    bar.byKey[item.key] = t
+  -- tabs made before for items not there now wait in pool, by key
+  local pool = {}
+  local function take(list)
+    bar.tabs, bar.byKey = {}, {}
+    for _, item in ipairs(list) do
+      local t = pool[item.key]
+      pool[item.key] = nil
+      if t and (t.item.mark or false) ~= (item.mark or false) then   -- a mark has no setting round it
+        t:Hide()
+        t = nil
+      end
+      t = t or newTab(bar, item)
+      dress(t, item)
+      bar.tabs[#bar.tabs + 1] = t
+      bar.byKey[item.key] = t
+    end
   end
+  take(items)
   UI.EdgeRoom(window, W, 0)
   UI.AtEdge(window, bar)
 
-  local function hidden(key) return bar.saved and bar.saved.hidden and bar.saved.hidden[key] or false end
+  -- the one shown when every tab a character has was hidden by others
+  local kept
+  local function hidden(key) return key ~= kept and bar.saved and bar.saved.hidden and bar.saved.hidden[key] or false end
 
   ---Every key in the player's order: keys saved before come first as saved, new ones keep their place after the one before.
   function bar:Keys()
@@ -229,31 +298,56 @@ function UI.SideTabs(window, items, onSelect, opts)
   end
 
   -- A window too short for its tabs brings them closer together and starts them higher.
-  local function spacing(n)
+  local function spacing(n, extra)
     local height = window:GetHeight() or 0
-    local room = height - TOP - FOOT
+    local room = height - TOP - FOOT - extra
     if height <= 0 or n * (H + GAP) <= room then return TOP, GAP end
-    return TOP_MIN, math.max(GAP_MIN, math.min(GAP, math.floor((height - TOP_MIN - FOOT) / n) - H))
+    return TOP_MIN, math.max(GAP_MIN, math.min(GAP, math.floor((height - TOP_MIN - FOOT - extra) / n) - H))
+  end
+
+  -- the line over a tab that asks for one
+  local function divide(t, on)
+    if on and not t.divider then
+      t.divider = bar:CreateTexture(nil, "ARTWORK")
+      t.divider:SetTexture(TEX.tabLine)
+      t.divider:SetSize(30, 2)
+    end
+    if not t.divider then return end
+    t.divider:SetShown(on)
+    if not on then return end
+    t.divider:SetPoint("TOPLEFT", bar, "TOPLEFT", 6, t.y + math.floor((DIVIDER + bar.gap) / 2) + 1)
+    t.divider:SetVertexColor(bar.lit[1], bar.lit[2], bar.lit[3], .5)
   end
 
   function bar:Layout()
-    local keys, n = self:Keys(), 0
-    for _, key in ipairs(keys) do if not hidden(key) then n = n + 1 end end
-    local top, gap = spacing(n)
+    kept = nil
+    local keys, n, extra = self:Keys(), 0, 0
+    for _, key in ipairs(keys) do
+      if not hidden(key) then
+        if n > 0 and self.byKey[key].item.divider then extra = extra + DIVIDER end
+        n = n + 1
+      end
+    end
+    if n == 0 and keys[1] then kept, n = keys[1], 1 end
+    local top, gap = spacing(math.max(1, n), extra)
     self:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, -top)
-    self:SetHeight(math.max(1, n * (H + gap) - gap))
     self.shown, self.top, self.gap = n, top, gap
-    local i = 0
+    local y = 0
     for _, key in ipairs(keys) do
       local t = self.byKey[key]
+      local divided = false
       if not hidden(key) then
-        t.y = -i * (H + gap)
+        divided = y < 0 and t.item.divider or false       -- not over the first
+        if divided then y = y - DIVIDER end
+        t.y = y
         t.tone = window.ToneAt and window:ToneAt(top - t.y + H / 2)
-        i = i + 1
+        y = y - (H + gap)
         draw(t)
       end
       t:SetShown(not hidden(key))
+      divide(t, divided)
     end
+    self:SetHeight(math.max(1, -y - gap))
   end
 
   function bar:ApplyAccent(c)
@@ -264,6 +358,9 @@ function UI.SideTabs(window, items, onSelect, opts)
       t.tone = window.ToneAt and window:ToneAt(self.top - t.y + H / 2)
       if t.flare then t.flare:SetVertexColor(self.lit[1], self.lit[2], self.lit[3]) end
       if t.badge then t.badge:Paint(c) end
+      if t.dot then t.dot.fill:SetColor(c) end
+      if t.ring then t.ring:Paint(self.lit) end
+      if t.divider then t.divider:SetVertexColor(self.lit[1], self.lit[2], self.lit[3], .5) end
       draw(t)
     end
   end
@@ -288,6 +385,61 @@ function UI.SideTabs(window, items, onSelect, opts)
       t.badge:Paint(self.accent)
     end
     if t.badge then t.badge:SetCount(n) end
+    if t.badge then t.badge:SetFrameLevel(t:GetFrameLevel() + 4) end
+    if t.dot then t.dot:SetShown(t.dotted and not t.badge:IsShown()) end
+  end
+
+  ---Changes the list, for one that varies by character. A tab kept by its key keeps its count, dot, ring and place; the
+  ---page selected stays selected, and if its tab is gone nothing is.
+  function bar:SetItems(list)
+    for _, t in ipairs(self.tabs) do pool[t.key] = t end
+    take(list)
+    for _, t in pairs(pool) do
+      t:Hide()
+      if t.divider then t.divider:Hide() end
+    end
+    if self.selected and not self.byKey[self.selected] then self.selected = nil end
+    self:ApplyAccent(self.accent)
+    self:Layout()
+    for _, t in ipairs(self.tabs) do send(t, true) end
+  end
+
+  function bar:SetCaption(key, text)
+    local t = self.byKey[key]
+    if not t then return end
+    t.item.caption = text
+    dress(t, t.item)
+  end
+
+  ---A dot for something to see there; a count says more, so it stands in for the dot.
+  function bar:SetDot(key, on)
+    local t = self.byKey[key]
+    if not t then return end
+    t.dotted = on and true or false
+    if t.dotted and not t.dot then
+      t.dot = CreateFrame("Frame", nil, t)
+      t.dot:SetSize(8, 8)
+      t.dot:SetPoint("TOPRIGHT", t, "TOPRIGHT", -4, -4)
+      t.dot:SetFrameLevel(t:GetFrameLevel() + 4)
+      t.dot.ring = UI.Pill(t.dot, 10, "ARTWORK", 0, -1)
+      t.dot.ring:SetColor({ .05, .04, .03 })
+      t.dot.fill = UI.Pill(t.dot, 8, "ARTWORK", 1)
+      t.dot.fill:SetColor(self.accent)
+    end
+    if t.dot then t.dot:SetShown(t.dotted and not (t.badge and t.badge:IsShown())) end
+  end
+
+  ---A ring round the icon, filled to share (0 to 1); nil takes it away.
+  function bar:SetProgress(key, share)
+    local t = self.byKey[key]
+    if not t then return end
+    if share and not t.ring then t.ring = newRing(t) end
+    if not t.ring then return end
+    t.ring:SetShown(share ~= nil)
+    if share then
+      t.ring:SetShare(share)
+      t.ring:Paint(self.lit)
+    end
   end
 
   ---Lights a tab a few times, for something that landed on its page.
@@ -326,6 +478,8 @@ function UI.SideTabs(window, items, onSelect, opts)
     if not keys[to] then return end
     table.remove(keys, at)
     table.insert(keys, to, key)
+    -- tabs other characters have keep their place at the end
+    for _, k in ipairs(self.saved.order or {}) do if not self.byKey[k] then keys[#keys + 1] = k end end
     self.saved.order = keys
     self:Layout()
   end
