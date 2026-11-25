@@ -27,6 +27,9 @@ UI.TEX = {
   tabGlow = MEDIA .. "ui\\tab-glow", tabLine = MEDIA .. "ui\\tab-line",
   sheen = MEDIA .. "ui\\sheen", shadow = MEDIA .. "ui\\shadow", shadowRing = MEDIA .. "ui\\shadow-ring",
   star = MEDIA .. "ui\\star",
+  sideFill = MEDIA .. "ui\\side-fill", sideFace = MEDIA .. "ui\\side-face", sideRim = MEDIA .. "ui\\side-rim",   -- build_sidetabs.py
+  sideGlow = MEDIA .. "ui\\side-glow", sideSeam = MEDIA .. "ui\\side-seam", sideMark = MEDIA .. "ui\\side-mark",
+  iconMask = MEDIA .. "ui\\icon-mask", iconFrame = MEDIA .. "ui\\icon-frame",
   sword = MEDIA .. "ui\\sword", bag = MEDIA .. "ui\\bag",
 }
 

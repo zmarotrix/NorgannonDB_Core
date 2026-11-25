@@ -103,7 +103,8 @@ function UI.Window(opts)
   -- (suite.css .az-window)
   UI.Shadow(f, -8)
   f.bg = UI.Round(f, "BACKGROUND", -4, RADIUS)
-  f.wash = UI.Wash(f, "BACKGROUND", -3, RADIUS, math.min(150, (opts.height or 440) * .5))
+  local washHeight = math.min(150, (opts.height or 440) * .5)
+  f.wash = UI.Wash(f, "BACKGROUND", -3, RADIUS, washHeight)
   f.sheen = UI.Sheen(f, "BACKGROUND", -2)
 
   -- header
@@ -163,10 +164,18 @@ function UI.Window(opts)
     self.title:SetTextColor(text[1], text[2], text[3])
     self.bg:SetColor(UI.Mix(C.stone, c, .05))
     -- a dark accent (Bulwark's blue) needs more of itself to show
-    self.wash:SetColor(c, math.max(.16, math.min(.32, 1.6 / UI.Contrast(c, C.stone))))
+    self.washAlpha = math.max(.16, math.min(.32, 1.6 / UI.Contrast(c, C.stone)))
+    self.wash:SetColor(c, self.washAlpha)
     UI.GradientH(self.rule, c, .8)
     self.mark:SetTexture(UI.MarkPath(key))
     for _, widget in ipairs(self._accentWidgets) do widget:ApplyAccent(c) end
+  end
+  ---The window's own colour y units below its top, its wash and shading included (1.36): for what joins on to its edge.
+  function f:ToneAt(y)
+    local c = UI.Mix(UI.Mix(C.stone, self.accent, .05), self.accent,
+      self.washAlpha * math.max(0, math.min(1, 1 - (y - RADIUS) / washHeight)))
+    local h = self:GetHeight() or 0
+    return UI.Mix(c, C.black, h > 24 and .3 * math.max(0, math.min(1, (y - 12) / (h - 24))) or 0)
   end
   function f:SetSub(text) self.sub:SetText(text or "") end
   function f:SetTitle(text) self.title:SetText(text or "") end

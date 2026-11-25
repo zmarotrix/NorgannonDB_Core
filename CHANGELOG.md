@@ -2,6 +2,10 @@
 
 Earlier versions are in the git history.
 
+## 1.36.0 (2026-11-25)
+
+- For add-ons: `UI.SideTabs`, icon tabs down a window's right edge, for windows with many pages. The tab you pick slides out of the window's shadow and takes its colour. Right-click a tab to move or hide it. `window:ToneAt(y)` gives a window's colour at a height, for what joins on to its edge.
+
 ## 1.35.1 (2026-11-23)
 
 - The shadow of see-through panels meets their edge more closely, with half the light line that could show between them over bright ground.
