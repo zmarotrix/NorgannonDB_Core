@@ -2,6 +2,10 @@
 
 Earlier versions are in the git history.
 
+## 1.38.0 (2026-11-25)
+
+- For add-ons: `UI.Dock`, a small tab hung under one of the game's windows, in place of a panel beside it. Its card opens on a click. Tabs from several add-ons share one tray, which drags anywhere and is remembered for that window; right-click puts it back. A tab with nothing to click folds to its mark.
+
 ## 1.37.0 (2026-11-25)
 
 - For add-ons whose settings belong to each character: `Core:ShareSettings`, `UI.CopyFrom` and a `CopyFrom` settings row let a character start from another character's settings.
