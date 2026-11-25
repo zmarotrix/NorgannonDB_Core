@@ -267,6 +267,12 @@ function UI.Window(opts)
     end
     g:SetScript("OnMouseDown", function()
       if self.locked then return end
+      -- by its top left corner: the client grows a window anchored at its centre both ways
+      local left, top = self:GetLeft(), self:GetTop()
+      if left and top then
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+      end
       self.sizing = true
       self:StartSizing("BOTTOMRIGHT")
     end)

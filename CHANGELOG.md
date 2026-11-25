@@ -2,6 +2,11 @@
 
 Earlier versions are in the git history.
 
+## 1.39.2 (2026-11-25)
+
+- **Even digits.** Numbers in text are now all one height and one width, so prices, levels and columns line up. They're Alegreya Sans's own digits, the ones it keeps for tables.
+- A window sized by its corner stays put at its top left, instead of growing both ways.
+
 ## 1.39.1 (2026-11-25)
 
 - **`/norg ui` shows the whole kit.** Four pages: controls; the parts of the game's windows; settings, lists and cards; windows, colours and type, with a sample window that has side tabs, bottom tabs, folding and sizing. The add-ons' marks along the top switch the colour, and it opens on the page you left.
