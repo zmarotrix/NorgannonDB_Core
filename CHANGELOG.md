@@ -2,6 +2,10 @@
 
 Earlier versions are in the git history.
 
+## 1.39.1 (2026-11-25)
+
+- **`/norg ui` shows the whole kit.** Four pages: controls; the parts of the game's windows; settings, lists and cards; windows, colours and type, with a sample window that has side tabs, bottom tabs, folding and sizing. The add-ons' marks along the top switch the colour, and it opens on the page you left.
+
 ## 1.39.0 (2026-11-25)
 
 - **The parts of the game's own windows, in the suite's look.** For add-ons: `UI.BottomTabs`, named tabs hanging from a window's bottom edge; checkboxes (`UI.Check`), radio buttons (`UI.Radio`), a number with - and + (`UI.Stepper`), page arrows (`UI.Pager`), sortable column heads (`UI.Columns`), money with the game's coins and fields to type it in (`UI.Money`, `UI.MoneyInput`), an item slot with its quality on the rim (`UI.ItemSlot`), a "?" (`UI.Help`), a loading ring (`UI.Spinner`), a small number on a corner (`UI.Badge`) and a question window (`UI.Confirm`).

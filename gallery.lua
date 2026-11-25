@@ -1,6 +1,6 @@
--- /norg ui: the UI kit in game, the counterpart of design/suite/index.html. Switch the accent
--- between the suite addons, try every control, and scroll the full NorgannonDB quest list in a
--- virtual list to check the look and the performance on the real client.
+-- /norg ui: the UI kit in game. The marks along the top switch the accent; its pages (the tabs at the bottom) have every
+-- control, the parts of the game's windows, settings and lists, and the windows and colours themselves. The first page's
+-- list is the whole of NorgannonDB's quests, to check the look and the performance on the real client.
 
 local Core = NorgannonCore
 local UI = Core.UI
@@ -111,18 +111,20 @@ local function buildControls(w, tabs)
     prev = toggle
   end
 
-  s = section(left, "Marks", prev, -18)
-  local firstMark, lastMark
-  for _, list in ipairs({ Core.SUITE, Core.FAMILY }) do
-    for _, info in ipairs(list) do
-      local m = UI.Mark(left, info.key, 36)
-      placeInRow(m, lastMark, s, 10, -8)
-      firstMark = firstMark or m
-      lastMark = m
-    end
-  end
+  s = section(left, "Choosing", prev, -18)
+  local seg = UI.Segmented(left, { { key = "near", label = "Nearest" }, { key = "zone", label = "By zone" }, { key = "level", label = "By level" } }, nil, 22)
+  seg:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -9)
+  seg:Select("near", true)
+  local drop = UI.Dropdown(left, { { "small", "Small" }, { "medium", "Medium" }, { "large", "Large" } })
+  drop:SetPoint("LEFT", seg, "RIGHT", 14, 0)
+  drop:SetWidth(120)
+  drop:SetValue("medium", true)
+  local slider = UI.Slider(left, 0, 100, 1)
+  slider:SetPoint("TOPLEFT", seg, "BOTTOMLEFT", 0, -12)
+  slider:SetWidth(350)
+  slider:SetValue(60, true)
 
-  s = section(left, "Difficulty at your level", firstMark, -18)
+  s = section(left, "Difficulty at your level", slider, -18)
   local diff = UI.Text(left, "body", 14)
   diff:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -8)
   w.diff = diff
@@ -282,12 +284,7 @@ end
 
 local SAMPLE_ITEMS = { 2589, 2592, 6948, 19019 }   -- Linen Cloth, Wool Cloth, Hearthstone, Thunderfury
 
-local function buildParts(w, tabs)
-  local page = CreateFrame("Frame", nil, w.body)
-  page:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -6)
-  page:SetPoint("BOTTOMRIGHT", w.body, "BOTTOMRIGHT", 0, 8)
-  page:Hide()
-
+local function buildParts(w, page)
   local s = section(page, "Checkboxes and radio buttons", page, -8)
   local check = UI.Check(page, "Show completed")
   check:SetOn(true, true)
@@ -378,24 +375,262 @@ local function buildParts(w, tabs)
   list:SetPoint("BOTTOMRIGHT", -4, 4)
   columns:Sort("level")
   page.columns, page.list, page.pager = columns, list, pager
-  return page
+end
+
+-------------------------------------------------------------------------------------------
+-- The third page: settings, lists and cards
+-------------------------------------------------------------------------------------------
+
+local function buildPages(w, page)
+  local left = UI.Pane(page)
+  left:SetPoint("TOPLEFT", 14, -8)
+  left:SetPoint("BOTTOMLEFT", 14, 2)
+  left:SetWidth(440)
+  local holder = CreateFrame("Frame", nil, left)
+  holder:SetPoint("TOPLEFT", 4, -4)
+  holder:SetPoint("BOTTOMRIGHT", -8, 4)
+  local store = { show = true, hide = false, scale = 1, sort = "near" }
+  local function get(key) return function() return store[key] end end
+  local function set(key) return function(v) store[key] = v end end
+  local settings = UI.SettingsList(holder)
+  settings:Header("Tracker")
+  settings:Toggle("Show the tracker", "A description takes a second line, and wraps when it runs past the end of the first one.", get("show"), set("show"))
+  settings:Toggle("Hide in combat", nil, get("hide"), set("hide"))
+  settings:Slider("Scale", nil, .6, 1.6, .05, get("scale"), set("scale"), "%.0f%%", 100)
+  settings:Header("Order")
+  settings:Dropdown("Sort quests by", "Its options open in the suite's own panel.", { { "near", "Nearest" }, { "zone", "Zone" }, { "level", "Level" } }, get("sort"), set("sort"))
+  settings:Buttons("Start over", "Puts everything back as it came.", { { "Reset", function() settings:Refresh() end } })
+  settings:Refresh()
+
+  local card = UI.Card(page, "A card")
+  card:SetPoint("TOPLEFT", left, "TOPRIGHT", 12, 0)
+  card:SetPoint("TOPRIGHT", page, "TOPRIGHT", -14, -8)
+  card:SetHeight(104)
+  local text = UI.Text(card.body, "body", 13, C.text)
+  text:SetPoint("TOPLEFT")
+  text:SetText("A raised panel, tinted with the accent.")
+  local bar = UI.Bar(card.body, nil, 7)
+  bar:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -12)
+  bar:SetWidth(300)
+  bar:SetProgress(6, 10)
+  bar:SetMarker(.35)
+
+  local pane = UI.Pane(page)
+  pane:SetPoint("TOPLEFT", card, "BOTTOMLEFT", 0, -12)
+  pane:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -14, 2)
+  local list = UI.ActionList(pane)
+  list:SetPoint("TOPLEFT", 4, -4)
+  list:SetPoint("BOTTOMRIGHT", -4, 4)
+  local said = function(what) return function() w.footerText:SetText("You pressed " .. what) end end
+  local items = { { group = "Items" } }
+  for _, id in ipairs(SAMPLE_ITEMS) do
+    items[#items + 1] = { id = id, title = Core.In("C_Item", "GetItemInfo", id) or "Item " .. id, sub = "A line under the title", right = "x3",
+      actions = { { text = "Keep", run = said("Keep") } } }
+  end
+  items[#items + 1] = { group = "People" }
+  for i = 1, 12 do
+    items[#items + 1] = { title = "Applicant " .. i, sub = "Level " .. 10 + i * 3, actions = { { text = "Invite", run = said("Invite") }, { text = "Ignore", run = said("Ignore"), off = i % 3 == 0 } } }
+  end
+  list:SetData(items)
+  page.settings, page.list = settings, list
+end
+
+-------------------------------------------------------------------------------------------
+-- The fourth page: windows, colours and type
+-------------------------------------------------------------------------------------------
+
+local SIDE_ICONS = { { "quests", "Quests", "INV_Misc_Book_09" }, { "bags", "Bags", "INV_Misc_Bag_08" }, { "mail", "Mail", "INV_Letter_15" },
+  { "craft", "Crafting", "Trade_Engineering" }, { "map", "Map", "INV_Misc_Map_01" } }
+
+-- a small window with everything a window can have
+local function sampleWindow(w)
+  if w.sample then return w.sample end
+  local f = UI.Window({ name = "NorgannonCoreSampleWindow", addon = w.addon, title = "A window", sub = "drag its corner", width = 420, height = 340, footer = true })
+  f:AllowMinimize()
+  f:AllowResize({ minWidth = 360, minHeight = 300, maxWidth = 800, maxHeight = 700 })
+  f.footerText:SetText("Right-click a side tab to move or hide it")
+  local text = UI.Text(f.body, "body", 14, C.text)
+  text:SetPoint("TOPLEFT", 16, -14)
+  local items = {}
+  for i, d in ipairs(SIDE_ICONS) do
+    items[i] = { key = d[1], label = d[2], icon = "Interface\\Icons\\" .. d[3], tip = "A page of this window" }
+  end
+  f.side = UI.SideTabs(f, items, function(key) text:SetText("Side tab: " .. key) end, { saved = {} })
+  f.side:Select("quests", true)
+  f.side:SetCount("mail", 3)
+  f.bottom = UI.BottomTabs(f, { { key = "buy", label = "Merchant" }, { key = "back", label = "Buyback" }, { key = "off", label = "Turned off" } },
+    function(key) text:SetText("Bottom tab: " .. key) end)
+  f.bottom:Select("buy", true)
+  f.bottom:SetCount("back", 2)
+  f.bottom:SetEnabled("off", false)
+  text:SetText("Side tabs, bottom tabs, a footer,\nfolding and sizing.")
+  local flash = UI.Button(f.body, "Flash a tab", "accent", function() f.side:Flash("craft") end)
+  flash:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, -14)
+  w.sample = f
+  return f
+end
+
+local function buildWindows(w, page)
+  local s = section(page, "Windows", page, -8)
+  local b = UI.Button(page, "Open a window", "primary", function()
+    local f = sampleWindow(w)
+    f:SetAccent(w.addon)
+    f:SetShown(not f:IsShown())
+  end)
+  b:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -8)
+  local dock
+  local b2 = UI.Button(page, "Dock under this one", "quiet", function()
+    dock = dock or UI.Dock({ addon = "core", frame = "NorgannonCoreGallery", title = "A dock", width = 280, height = 160 })
+    page.dock = dock
+    if dock:IsShown() then dock:Clear() else dock:Set({ text = "3 things to sell", action = "Sell", run = function() dock:Clear() end, tip = "What an add-on says at a game window" }) end
+  end)
+  b2:SetPoint("LEFT", b, "RIGHT", 8, 0)
+  local b3 = UI.Button(page, "About", "quiet", function(self) Core:ShowAbout(self) end)
+  b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
+  local menu = UI.Button(page, "Menu", "quiet", function(self)
+    Core:ShowActionMenu(self, "quest", 788, { title = "The game's own menu", items = { { text = "Something", func = function() end }, "-", { text = "Not now", disabled = true } } })
+  end)
+  menu:SetPoint("LEFT", b3, "RIGHT", 8, 0)
+
+  s = section(page, "Top tabs", b, -18)
+  local top = UI.Tabs(page, { { key = "a", label = "Bosses" }, { key = "b", label = "Loot" }, { key = "c", label = "Quests" } })
+  top:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -2)
+  top:SetWidth(400)
+  top:SetCount("b", 24)
+
+  s = section(page, "Every add-on's colour", top, -18)
+  local row, n = {}, 0
+  for _, key in ipairs(w.accentKeys) do
+    local f = CreateFrame("Frame", nil, page)
+    f:SetSize(132, 34)
+    f:SetPoint("TOPLEFT", s, "BOTTOMLEFT", n % 3 * 140, -10 - math.floor(n / 3) * 42)
+    local c = UI.Accent(key)
+    f.face = UI.Face(f, "BACKGROUND", 0)
+    f.face:Set(c)
+    f.text = UI.Text(f, "title", 13, UI.OnColor(c))
+    f.text:SetPoint("CENTER")
+    f.text:SetText((Core:GetAddonInfo(key) or {}).name or key)
+    f.text:SetShadowColor(0, 0, 0, UI.OnColor(c)[1] > .5 and .9 or 0)
+    n = n + 1
+    row[n] = f
+  end
+
+  -- right: the colours with a meaning, and the type
+  local right = UI.Pane(page)
+  right:SetPoint("TOPLEFT", 460, -8)
+  right:SetPoint("BOTTOMRIGHT", -14, 2)
+  local y = -14
+  local function line(role, size, c, words, gap)
+    local t = UI.Text(right, role, size, c)
+    t:SetPoint("TOPLEFT", 16, y)
+    t:SetText(words)
+    y = y - size - (gap or 8)
+    return t
+  end
+  line("title", 24, C.gold, "Marcellus for titles", 10)
+  line("title", 16, C.goldSoft, "A heading inside a page", 10)
+  line("body", 14, C.text, "Alegreya Sans for text: the words people read.")
+  line("bold", 14, C.text, "Its bold, for numbers and emphasis.")
+  line("body", 13, C.muted, "Muted, for what explains.")
+  line("body", 12, C.faint, "Faint, for what's hardly there.", 18)
+  for _, d in ipairs({ { "good", "done, gained, ready, joined" }, { "bad", "failed, lost, refused, urgent" }, { "warn", "waiting, getting close, old" }, { "info", "a neutral notice" } }) do
+    line("body", 14, C[d[1]], d[1]:gsub("^%l", string.upper) .. ": " .. d[2])
+  end
+  y = y - 14
+  for _, d in ipairs({ { 60, "A slim bar", 5 }, { 25, "A taller one", 9 } }) do
+    local label = line("body", 13, C.muted, d[2], 6)
+    local bar = UI.Bar(right, nil, d[3])
+    bar:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
+    bar:SetWidth(300)
+    bar:SetProgress(d[1], 100)
+    y = y - 22
+  end
+  page.colours = row
 end
 
 -------------------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------------------
 
+-- Every add-on's mark in a row, the one whose accent is on lit. :Select(key).
+local MARK, MARK_GAP = 28, 10
+local function accentPicker(w, onPick)
+  local bar = CreateFrame("Frame", nil, w.body)
+  bar:SetHeight(MARK + 8)
+  bar.buttons = {}
+  local function paint()
+    for _, b in ipairs(bar.buttons) do
+      local on = b.key == bar.selected
+      b.mark:SetAlpha((on or b.hover) and 1 or .55)
+      b.ring:SetShown(on)
+      local c = UI.Accent(b.key)
+      b.ring:SetVertexColor(c[1], c[2], c[3], .9)
+    end
+  end
+  for i, key in ipairs(w.accentKeys) do
+    local b = CreateFrame("Button", nil, bar)
+    b.key = key
+    b:SetSize(MARK, MARK)
+    b:SetPoint("LEFT", 6 + (i - 1) * (MARK + MARK_GAP), 0)
+    b.mark = UI.Mark(b, key, MARK)
+    b.mark:SetPoint("CENTER")
+    b.ring = UI.Tex(b, "ARTWORK", 0)
+    b.ring:SetTexture(UI.TEX.tabLine)
+    b.ring:SetSize(MARK + 8, 2)
+    b.ring:SetPoint("TOP", b, "BOTTOM", 0, -2)
+    b:SetScript("OnEnter", function(self)
+      self.hover = true
+      paint()
+      local info = Core:GetAddonInfo(key)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      local c = UI.AccentText(key)
+      GameTooltip:AddLine(info and info.name or key, c[1], c[2], c[3])
+      if info and info.role then GameTooltip:AddLine(info.role, C.muted[1], C.muted[2], C.muted[3]) end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+      self.hover = false
+      paint()
+      GameTooltip:Hide()
+    end)
+    b:SetScript("OnClick", function() bar:Select(key) end)
+    bar.buttons[i] = b
+  end
+  function bar:Select(key)
+    self.selected = key
+    paint()
+    onPick(key)
+  end
+  return bar
+end
+
+local PAGES = {
+  { key = "kit", label = "Controls" }, { key = "parts", label = "Window parts", build = buildParts },
+  { key = "lists", label = "Settings and lists", build = buildPages }, { key = "windows", label = "Windows and colours", build = buildWindows },
+}
+
 local function build()
   local w = UI.Window({ name = "NorgannonCoreGallery", addon = "core", title = "UI kit", sub = "NorgannonDB_Core " .. Core:Version(),
     width = 940, height = 700, footer = true })
 
-  -- accent switcher across the top
-  local keys = {}
-  for _, info in ipairs(Core.SUITE) do table.insert(keys, { key = info.key, label = info.name }) end
-  for _, info in ipairs(Core.FAMILY) do table.insert(keys, { key = info.key, label = info.name }) end
-  local tabs = UI.Tabs(w.body, keys, function(key)
+  -- the accent: the suite's add-ons, its family, then any other that's running
+  local keys, have = {}, {}
+  local function add(key)
+    if not have[key] then
+      have[key] = true
+      keys[#keys + 1] = key
+    end
+  end
+  for _, info in ipairs(Core.SUITE) do add(info.key) end
+  for _, info in ipairs(Core.FAMILY) do add(info.key) end
+  if Core.MinimapButton and Core.MinimapButton.Keys then
+    for _, key in ipairs(Core.MinimapButton:Keys()) do add(key) end
+  end
+  w.accentKeys = keys
+  local tabs = accentPicker(w, function(key)
     w:SetAccent(key)
     w:SetTitle(Core:GetAddonInfo(key).name)
+    if w.sample then w.sample:SetAccent(key) end
     if Core.db then Core.db.galleryAccent = key end
   end)
   tabs:SetPoint("TOPLEFT", 8, -4)
@@ -403,20 +638,30 @@ local function build()
 
   local left = buildControls(w, tabs)
   local list, search, column = buildBrowser(w, left)
-  local parts
-  w.pages = UI.BottomTabs(w, { { key = "kit", label = "The kit" }, { key = "parts", label = "Window parts" } }, function(key)
-    if key == "parts" and not parts then                  -- built when it's first wanted
-      parts = buildParts(w, tabs)
-      w.parts = parts
+  -- a page is built when it's first wanted
+  local frames = {}
+  w.frames = frames
+  w.pages = UI.BottomTabs(w, PAGES, function(key)
+    for _, def in ipairs(PAGES) do
+      if def.key == key and def.build and not frames[key] then
+        local page = CreateFrame("Frame", nil, w.body)
+        page:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -6)
+        page:SetPoint("BOTTOMRIGHT", w.body, "BOTTOMRIGHT", 0, 8)
+        frames[key] = page
+        def.build(w, page)
+      end
     end
     left:SetShown(key == "kit")
     column:SetShown(key == "kit")
-    if parts then parts:SetShown(key == "parts") end
+    for k, page in pairs(frames) do page:SetShown(k == key) end
+    w.footerText:SetText("")
+    if key == "kit" then search.edit:GetScript("OnTextChanged")(search.edit) end
+    if Core.db then Core.db.galleryPage = key end
   end)
   w.pages:Select("kit", true)
   w:AllowMinimize()
 
-  w:SetScript("OnShow", function()
+  w:HookScript("OnShow", function()
     local level = UnitLevel("player") or 1
     local parts = {}
     for _, d in ipairs({ -12, -6, 0, 3, 5 }) do
@@ -432,6 +677,9 @@ local function build()
   -- open on the accent last chosen, Clairvoyance's by default (as in design/suite/index.html)
   local saved = Core.db and Core.db.galleryAccent
   tabs:Select(saved and Core:GetAddonInfo(saved) and saved or "clairvoyance")
+  -- and on the page last open
+  local page = Core.db and Core.db.galleryPage
+  if page and page ~= "kit" then w.pages:Select(page) end
   return w
 end
 
