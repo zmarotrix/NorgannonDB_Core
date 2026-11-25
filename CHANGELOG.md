@@ -2,6 +2,12 @@
 
 Earlier versions are in the git history.
 
+## 1.39.0 (2026-11-25)
+
+- **The parts of the game's own windows, in the suite's look.** For add-ons: `UI.BottomTabs`, named tabs hanging from a window's bottom edge; checkboxes (`UI.Check`), radio buttons (`UI.Radio`), a number with - and + (`UI.Stepper`), page arrows (`UI.Pager`), sortable column heads (`UI.Columns`), money with the game's coins and fields to type it in (`UI.Money`, `UI.MoneyInput`), an item slot with its quality on the rim (`UI.ItemSlot`), a "?" (`UI.Help`), a loading ring (`UI.Spinner`), a small number on a corner (`UI.Badge`) and a question window (`UI.Confirm`).
+- Windows can fold to their header (`window:AllowMinimize()`) and be sized by their corner (`window:AllowResize()`), where an add-on allows it.
+- `/norg ui` has a second page with them.
+
 ## 1.38.0 (2026-11-25)
 
 - For add-ons: `UI.Dock`, a small tab hung under one of the game's windows, in place of a panel beside it. Its card opens on a click. Tabs from several add-ons share one tray, which drags anywhere and is remembered for that window; right-click puts it back. A tab with nothing to click folds to its mark.

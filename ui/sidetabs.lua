@@ -23,7 +23,6 @@ local SPARE = 8                      -- what the art has round the tab for its s
 local GAP, GAP_MIN, TOP, TOP_MIN, FOOT = 3, -1, 58, 48, 12
 local SLIDE = .14
 local FLASHES, FLASH_TIME = 3, .9
-local WHITE = { 1, 1, 1 }
 
 local function tooltip(self)
   local bar, item = self.bar, self.item
@@ -181,28 +180,6 @@ local function newTab(bar, item)
   return t
 end
 
--- The number on a tab's corner, made when it first has one.
-local function badge(t)
-  local b = CreateFrame("Frame", nil, t)
-  b:SetHeight(14)
-  b:SetPoint("TOPRIGHT", t, "TOPRIGHT", -2, -1)
-  b.ring = UI.Pill(b, 16, "ARTWORK", 0, -1)
-  b.ring:SetColor({ .05, .04, .03 })
-  b.fill = UI.Pill(b, 14, "ARTWORK", 1)
-  b.text = UI.Text(b, "bold", 11, WHITE, "OVERLAY")
-  b.text:SetPoint("CENTER", 0, 0)
-  return b
-end
-
-local function paintBadge(t)
-  local b, a = t.badge, t.bar.accent
-  if not b then return end
-  local on = UI.OnColor(a)
-  b.fill:SetColor(a)
-  b.text:SetTextColor(on[1], on[2], on[3])
-  b.text:SetShadowColor(0, 0, 0, on[1] > .5 and .9 or 0)
-end
-
 ---Icon tabs on the right of a window. items = { { key, label, icon (texture), tip (text or fn), mark (icon isn't a framed
 ---game icon) } }. onSelect(key). opts = { saved = a table to keep order and hidden tabs in }.
 ---:Select(key, silent), :GetSelected(), :SetCount(key, n or text or nil), :Flash(key), :SetHidden(key, on), :Move(key, by),
@@ -224,12 +201,8 @@ function UI.SideTabs(window, items, onSelect, opts)
     bar.tabs[#bar.tabs + 1] = t
     bar.byKey[item.key] = t
   end
-  -- the tabs stay on the screen with their window (the window's own clamp insets, if it has any, are kept)
-  if window.SetClampRectInsets then
-    local left, right, top, bottom
-    if window.GetClampRectInsets then left, right, top, bottom = window:GetClampRectInsets() end
-    pcall(window.SetClampRectInsets, window, left or 0, math.max(right or 0, W), top or 0, bottom or 0)
-  end
+  UI.EdgeRoom(window, W, 0)
+  UI.AtEdge(window, bar)
 
   local function hidden(key) return bar.saved and bar.saved.hidden and bar.saved.hidden[key] or false end
 
@@ -290,7 +263,7 @@ function UI.SideTabs(window, items, onSelect, opts)
     for _, t in ipairs(self.tabs) do
       t.tone = window.ToneAt and window:ToneAt(self.top - t.y + H / 2)
       if t.flare then t.flare:SetVertexColor(self.lit[1], self.lit[2], self.lit[3]) end
-      paintBadge(t)
+      if t.badge then t.badge:Paint(c) end
       draw(t)
     end
   end
@@ -309,15 +282,12 @@ function UI.SideTabs(window, items, onSelect, opts)
   function bar:SetCount(key, n)
     local t = self.byKey[key]
     if not t then return end
-    local text = n and n ~= 0 and tostring(n) or ""
-    if text ~= "" and not t.badge then
-      t.badge = badge(t)
-      paintBadge(t)
+    if not t.badge and n and n ~= 0 and n ~= "" then     -- made when it first has one
+      t.badge = UI.Badge(t)
+      t.badge:SetPoint("TOPRIGHT", t, "TOPRIGHT", -2, -1)
+      t.badge:Paint(self.accent)
     end
-    if not t.badge then return end
-    t.badge.text:SetText(text)
-    t.badge:SetWidth(math.max(14, math.floor((t.badge.text:GetStringWidth() or 0) + 9)))
-    t.badge:SetShown(text ~= "")
+    if t.badge then t.badge:SetCount(n) end
   end
 
   ---Lights a tab a few times, for something that landed on its page.

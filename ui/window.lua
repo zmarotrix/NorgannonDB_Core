@@ -68,7 +68,8 @@ function UI.SavePosition(f, key)
   local db = Core.db
   if not (db and key) then return end
   local point, _, relativePoint, x, y = f:GetPoint()
-  db.windows[key] = { point = point, relativePoint = relativePoint, x = x, y = y }
+  local old = db.windows[key]
+  db.windows[key] = { point = point, relativePoint = relativePoint, x = x, y = y, w = old and old.w, h = old and old.h }
 end
 
 ---Puts a frame back where UI.SavePosition left it; a frame never saved stays where it is.
@@ -79,6 +80,20 @@ function UI.RestorePosition(f, key)
     f:ClearAllPoints()
     f:SetPoint(saved.point, UIParent, saved.relativePoint or saved.point, saved.x or 0, saved.y or 0)
   end
+end
+
+---Keeps room on the screen for what hangs off a window's right and bottom edges, over any insets it has (1.39).
+function UI.EdgeRoom(window, right, bottom)
+  if not window.SetClampRectInsets then return end
+  local l, r, t, b
+  if window.GetClampRectInsets then l, r, t, b = window:GetClampRectInsets() end
+  pcall(window.SetClampRectInsets, window, l or 0, math.max(r or 0, right), t or 0, math.min(b or 0, -bottom))
+end
+
+---What hangs off a window's edge goes away while it's folded to its header (1.39).
+function UI.AtEdge(window, frame)
+  window._edges = window._edges or {}
+  table.insert(window._edges, frame)
 end
 
 ---A suite window. opts = { name = "GlobalName", addon = "clairvoyance", title = "Clairvoyance",
@@ -101,7 +116,7 @@ function UI.Window(opts)
 
   -- no border (1.31): a soft shadow, a rounded body tinted with the accent, and a wash of the accent at the top
   -- (suite.css .az-window)
-  UI.Shadow(f, -8)
+  f.shadow = UI.Shadow(f, -8)
   f.bg = UI.Round(f, "BACKGROUND", -4, RADIUS)
   local washHeight = math.min(150, (opts.height or 440) * .5)
   f.wash = UI.Wash(f, "BACKGROUND", -3, RADIUS, washHeight)
@@ -170,6 +185,103 @@ function UI.Window(opts)
     self.mark:SetTexture(UI.MarkPath(key))
     for _, widget in ipairs(self._accentWidgets) do widget:ApplyAccent(c) end
   end
+  ---Lets the player fold the window to its header, with a button beside the close button (1.39).
+  function f:AllowMinimize()
+    if self.fold then return self.fold end
+    local b = UI.HeaderButton(header, function() self:SetMinimized(not self.minimized) end)
+    b:SetPoint("RIGHT", self.close, "LEFT", -4, 0)
+    self.powered:ClearAllPoints()
+    self.powered:SetPoint("RIGHT", b, "LEFT", -12, 0)
+    b.bar = tex(b, "ARTWORK", 0)
+    b.bar:SetSize(10, 2)
+    b.bar:SetPoint("CENTER", 0, -3)
+    b.box2 = UI.Round(b, "ARTWORK", 0, 3, "line", -6)      -- an open box: it unfolds
+    function b:Paint()
+      local c = self.hover and C.text or C.muted
+      self.bar:SetColorTexture(c[1], c[2], c[3], 1)
+      self.bar:SetShown(not f.minimized)
+      self.box2:SetColor(c, 1)
+      self.box2:SetShown(f.minimized or false)
+    end
+    b:Paint()
+    self.fold = b
+    return b
+  end
+  function f:SetMinimized(on)
+    on = on and true or false
+    if on == (self.minimized or false) then return end
+    self.minimized = on
+    -- it folds up to its header: the top left corner stays where it is
+    local left, top = self:GetLeft(), self:GetTop()
+    if on then self.openHeight = self:GetHeight() end
+    if left and top then
+      self:ClearAllPoints()
+      self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    self.body:SetShown(not on)
+    if self.footer then self.footer:SetShown(not on) end
+    if self.grip then self.grip:SetShown(not on) end
+    for _, bar in ipairs(self._edges or {}) do bar:SetShown(not on) end
+    -- too low for the window's shadow, whose corners would meet
+    self.lowShadow = self.lowShadow or UI.ShadowRing(self, -8)
+    self.lowShadow:SetShown(on)
+    self.shadow:SetShown(not on)
+    self.wash:SetHeight(on and header:GetHeight() - RADIUS - 2 or washHeight)
+    self.rule:SetShown(not on)
+    self:SetHeight(on and header:GetHeight() or self.openHeight)
+    if self.fold then self.fold:Paint() end
+    UI.SavePosition(self, self.saveKey)
+    if self.onMinimize then self.onMinimize(on) end
+  end
+
+  ---Lets the player drag the window's corner to size it (1.39), kept with its position. opts = { minWidth, minHeight,
+  ---maxWidth, maxHeight, onResize(w, h) (when the drag ends) }.
+  function f:AllowResize(o)
+    if self.grip then return self.grip end
+    o = o or {}
+    local minW, minH = o.minWidth or 320, o.minHeight or 240
+    self:SetResizable(true)
+    if self.SetResizeBounds then self:SetResizeBounds(minW, minH, o.maxWidth, o.maxHeight) end
+    local g = CreateFrame("Button", nil, self)
+    self.grip = g
+    g:SetSize(16, 16)
+    g:SetPoint("BOTTOMRIGHT", -3, 3)
+    g:SetFrameLevel(self:GetFrameLevel() + 20)
+    g.icon = UI.Icon(g, "grip", 14, C.faint)
+    g.icon:SetPoint("CENTER")
+    function g:Paint()
+      local c = self.hover and self.accent or C.faint
+      self.icon:SetVertexColor(c[1], c[2], c[3])
+    end
+    g.ApplyAccent = UI.ApplyAccent
+    UI.RepaintOnHover(g)
+    UI.AttachAccent(g)
+    local function stop()
+      if not self.sizing then return end
+      self.sizing = nil
+      self:StopMovingOrSizing()
+      UI.SavePosition(self, self.saveKey)
+      local saved = Core.db and self.saveKey and Core.db.windows[self.saveKey]
+      if saved then saved.w, saved.h = self:GetWidth(), self:GetHeight() end
+      if o.onResize then o.onResize(self:GetWidth(), self:GetHeight()) end
+    end
+    g:SetScript("OnMouseDown", function()
+      if self.locked then return end
+      self.sizing = true
+      self:StartSizing("BOTTOMRIGHT")
+    end)
+    g:SetScript("OnMouseUp", stop)
+    g:SetScript("OnHide", stop)
+    Core:OnReady(function()
+      local saved = self.saveKey and Core.db and Core.db.windows[self.saveKey]
+      if saved and saved.w and saved.h then
+        self:SetSize(math.max(minW, math.min(o.maxWidth or saved.w, saved.w)), math.max(minH, math.min(o.maxHeight or saved.h, saved.h)))
+        if o.onResize then o.onResize(self:GetWidth(), self:GetHeight()) end
+      end
+    end)
+    return g
+  end
+
   ---The window's own colour y units below its top, its wash and shading included (1.36): for what joins on to its edge.
   function f:ToneAt(y)
     local c = UI.Mix(UI.Mix(C.stone, self.accent, .05), self.accent,

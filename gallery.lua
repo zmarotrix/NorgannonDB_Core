@@ -273,7 +273,112 @@ local function buildBrowser(w, left)
   })
   list:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -6, -8)
   list:SetPoint("BOTTOMRIGHT", -2, 2)
-  return list, search
+  return list, search, column
+end
+
+-------------------------------------------------------------------------------------------
+-- The second page: the parts of the game's windows (1.39)
+-------------------------------------------------------------------------------------------
+
+local SAMPLE_ITEMS = { 2589, 2592, 6948, 19019 }   -- Linen Cloth, Wool Cloth, Hearthstone, Thunderfury
+
+local function buildParts(w, tabs)
+  local page = CreateFrame("Frame", nil, w.body)
+  page:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, -6)
+  page:SetPoint("BOTTOMRIGHT", w.body, "BOTTOMRIGHT", 0, 8)
+  page:Hide()
+
+  local s = section(page, "Checkboxes and radio buttons", page, -8)
+  local check = UI.Check(page, "Show completed")
+  check:SetOn(true, true)
+  check:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -10)
+  local check2 = UI.Check(page, "Show hidden")
+  check2:SetPoint("LEFT", check, "RIGHT", 18, 0)
+  local radio = UI.Radio(page, { { key = "near", label = "Nearest first" }, { key = "level", label = "By level" } })
+  radio:Select("near", true)
+  radio:SetPoint("TOPLEFT", check, "BOTTOMLEFT", 0, -10)
+
+  s = section(page, "Numbers and pages", radio, -18)
+  local stepper = UI.Stepper(page, 1, 20, 1)
+  stepper:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -8)
+  local pager = UI.Pager(page)
+  pager:SetPages(5)
+  pager:SetPoint("LEFT", stepper, "RIGHT", 24, 0)
+
+  s = section(page, "Money", stepper, -18)
+  local money = UI.Text(page, "body", 15, C.text)
+  money:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -10)
+  money:SetText(UI.Money(12345678))
+  local typed = UI.MoneyInput(page, function(copper) money:SetText(UI.Money(copper)) end)
+  typed:SetPoint("TOPLEFT", money, "BOTTOMLEFT", 0, -10)
+
+  s = section(page, "Items", typed, -18)
+  local previous
+  for _, id in ipairs(SAMPLE_ITEMS) do
+    local slot = UI.ItemSlot(page, 34)
+    slot:SetItem(id, id == 2589 and 20 or 1)
+    placeInRow(slot, previous, s, 8, -10)
+    previous = slot
+    page.slot = page.slot or slot
+  end
+  local empty = UI.ItemSlot(page, 34)
+  placeInRow(empty, previous, s, 8, -10)
+
+  s = section(page, "Questions, help and waiting", page.slot, -18)
+  local answer = UI.Text(page, "body", 13, C.muted)
+  local b = UI.Button(page, "Ask", "primary", function()
+    UI.Confirm({ addon = w.addon, title = "Name this", text = "What should it be called?", yes = "Save", input = { max = 20 },
+      onYes = function(text) answer:SetText("You typed " .. text) end, onNo = function() answer:SetText("Cancelled") end })
+  end)
+  b:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -8)
+  local b2 = UI.Button(page, "Delete", "quiet", function()
+    UI.Confirm({ addon = w.addon, title = "Delete it?", text = "This only shows what the question looks like.", yes = "Delete", danger = true,
+      onYes = function() answer:SetText("Deleted (not really)") end, onNo = function() answer:SetText("Kept") end })
+  end)
+  b2:SetPoint("LEFT", b, "RIGHT", 8, 0)
+  local help = UI.Help(page, "Help", "Says what's beside it.")
+  help:SetPoint("LEFT", b2, "RIGHT", 12, 0)
+  answer:SetPoint("LEFT", help, "RIGHT", 12, 0)
+  local spinner = UI.Spinner(page, "Loading")
+  spinner:SetPoint("TOPLEFT", b, "BOTTOMLEFT", 14, -18)
+
+  -- column heads over a list, sorted by clicking them
+  local right = UI.Pane(page)
+  right:SetPoint("TOPLEFT", 400, -8)
+  right:SetPoint("BOTTOMRIGHT", -12, 2)
+  local rows = {}
+  for i = 1, 40 do rows[i] = { name = "Sample " .. i, level = (i * 7) % 60 + 1, cost = (i * 7919) % 90000 } end
+  local columns
+  local list = UI.List(right, {
+    rowHeight = 22,
+    createRow = function(row, content)
+      row.name = UI.Text(content, "body", 14, C.text)
+      row.level = UI.Text(content, "body", 14, C.muted)
+      row.cost = UI.Text(content, "body", 14, C.text)
+      for _, key in ipairs({ "name", "level", "cost" }) do columns:Place(content, key, row[key]) end
+    end,
+    updateRow = function(row, item)
+      row.name:SetText(item.name)
+      row.level:SetText(item.level)
+      row.cost:SetText(UI.Money(item.cost))
+    end,
+  })
+  columns = UI.Columns(right, { { key = "name", label = "Name" }, { key = "level", label = "Level", width = 80, align = "RIGHT" },
+    { key = "cost", label = "Cost", width = 130, align = "RIGHT", desc = true } }, function(key, desc)
+    table.sort(rows, function(x, y)
+      if x[key] == y[key] then return x.name < y.name end
+      if desc then return x[key] > y[key] end
+      return x[key] < y[key]
+    end)
+    list:SetData(rows)
+  end, { list = list })
+  columns:SetPoint("TOPLEFT", 4, -4)
+  columns:SetPoint("TOPRIGHT", -4, -4)
+  list:SetPoint("TOPLEFT", 4, -32)
+  list:SetPoint("BOTTOMRIGHT", -4, 4)
+  columns:Sort("level")
+  page.columns, page.list, page.pager = columns, list, pager
+  return page
 end
 
 -------------------------------------------------------------------------------------------
@@ -297,7 +402,19 @@ local function build()
   tabs:SetPoint("TOPRIGHT", -8, -4)
 
   local left = buildControls(w, tabs)
-  local list, search = buildBrowser(w, left)
+  local list, search, column = buildBrowser(w, left)
+  local parts
+  w.pages = UI.BottomTabs(w, { { key = "kit", label = "The kit" }, { key = "parts", label = "Window parts" } }, function(key)
+    if key == "parts" and not parts then                  -- built when it's first wanted
+      parts = buildParts(w, tabs)
+      w.parts = parts
+    end
+    left:SetShown(key == "kit")
+    column:SetShown(key == "kit")
+    if parts then parts:SetShown(key == "parts") end
+  end)
+  w.pages:Select("kit", true)
+  w:AllowMinimize()
 
   w:SetScript("OnShow", function()
     local level = UnitLevel("player") or 1

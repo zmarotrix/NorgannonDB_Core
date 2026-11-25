@@ -68,6 +68,25 @@ function UI.Button(parent, text, style, onClick)
   return b
 end
 
+---A quiet button for a window's header, beside the close button (1.39). Give it a :Paint, or an icon.
+function UI.HeaderButton(parent, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(22, 22)
+  b.box = UI.SoftBox(b, "BACKGROUND", 0, 5)
+  b.box:Set(nil, { 1, 1, 1, .06 })
+  local function hover(on)
+    return function(self)
+      self.hover = on
+      self.box:Set(nil, { 1, 1, 1, on and .16 or .06 })
+      if self.Paint then self:Paint() end
+    end
+  end
+  b:SetScript("OnEnter", hover(true))
+  b:SetScript("OnLeave", hover(false))
+  b:SetScript("OnClick", onClick)
+  return b
+end
+
 ---The close button: a quiet cross that turns red under the mouse.
 function UI.CloseButton(parent, onClick)
   local b = CreateFrame("Button", nil, parent)

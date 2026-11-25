@@ -29,6 +29,9 @@ UI.TEX = {
   star = MEDIA .. "ui\\star",
   sideFill = MEDIA .. "ui\\side-fill", sideFace = MEDIA .. "ui\\side-face", sideRim = MEDIA .. "ui\\side-rim",   -- build_sidetabs.py
   sideGlow = MEDIA .. "ui\\side-glow", sideSeam = MEDIA .. "ui\\side-seam", sideMark = MEDIA .. "ui\\side-mark",
+  bottomFill = MEDIA .. "ui\\bottom-fill", bottomFace = MEDIA .. "ui\\bottom-face", bottomRim = MEDIA .. "ui\\bottom-rim",   -- build_parts.py
+  bottomSeam = MEDIA .. "ui\\bottom-seam", iconRim = MEDIA .. "ui\\icon-rim", grip = MEDIA .. "ui\\grip",
+  loadRing = MEDIA .. "ui\\load-ring",
   iconMask = MEDIA .. "ui\\icon-mask", iconFrame = MEDIA .. "ui\\icon-frame",
   sword = MEDIA .. "ui\\sword", bag = MEDIA .. "ui\\bag",
 }

@@ -209,6 +209,8 @@ function UI.Wash(frame, layer, sub, radius, height)
   fade:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT")
   fade:SetHeight(height)
   local wash = {}
+  ---How far down it fades (1.39): a window that grows or shrinks.
+  function wash:SetHeight(h) fade:SetHeight(h) end
   function wash:SetColor(c, alpha)
     tl:SetVertexColor(c[1], c[2], c[3], alpha)
     tr:SetVertexColor(c[1], c[2], c[3], alpha)
