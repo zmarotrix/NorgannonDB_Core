@@ -2,6 +2,10 @@
 
 Earlier versions are in the git history.
 
+## 1.37.0 (2026-11-25)
+
+- For add-ons whose settings belong to each character: `Core:ShareSettings`, `UI.CopyFrom` and a `CopyFrom` settings row let a character start from another character's settings.
+
 ## 1.36.0 (2026-11-25)
 
 - For add-ons: `UI.SideTabs`, icon tabs down a window's right edge, for windows with many pages. The tab you pick slides out of the window's shadow and takes its colour. Right-click a tab to move or hide it. `window:ToneAt(y)` gives a window's colour at a height, for what joins on to its edge.

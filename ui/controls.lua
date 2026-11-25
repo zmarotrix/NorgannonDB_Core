@@ -398,6 +398,17 @@ function UI.SettingsList(parent)
     return row(label, desc, d, function() d:SetValue(get(), true) end)
   end
 
+  ---A row to copy another character's settings (Core:ShareSettings). Asks first, then onPick(record).
+  function list:CopyFrom(key, desc, onPick)
+    local d
+    d = UI.CopyFrom(self.content, key, function(record)
+      d:Reload()
+      NorgannonCore.CharSettings.Ask(record, function() onPick(record) end)
+    end)
+    d:SetWidth(CONTROL_W)
+    return row("Copy from another character", desc, d, function() d:Reload() end)
+  end
+
   ---A row with one or more buttons: list:Buttons(label, desc, { {text, func[, style]}, ... }).
   function list:Buttons(label, desc, buttons)
     local holder = CreateFrame("Frame", nil, self.content)
