@@ -1,7 +1,8 @@
 -- Design tokens (the same values as design/suite/suite.css) and fonts.
 -- Fonts: Marcellus for titles, Alegreya Sans for text (SIL OFL, media/fonts). Marcellus has
 -- Latin only and Alegreya Sans adds Cyrillic, so ruRU titles use Alegreya Sans and the CJK
--- locales use the game's own fonts throughout.
+-- locales use the game's own fonts throughout. Elsewhere each font is a family whose other
+-- members are the game's Korean and Chinese fonts, for players' names in those alphabets.
 
 local Core = NorgannonCore
 local UI = {}
@@ -139,6 +140,14 @@ if CJK then
   FILES = { title = game, body = game, bold = game }
 end
 UI.FONT_FILES = FILES
+-- players' names can be Korean, Chinese or Cyrillic whatever the client's language. Our fonts have Latin (Alegreya Sans
+-- adds Cyrillic, Marcellus doesn't), so each font is a family with the game's own fonts for the rest.
+local FALLBACK = {   -- alphabet, file, bold file
+  { "russian", FILES.body, FILES.bold },
+  { "korean", "Fonts\\2002.TTF", "Fonts\\2002B.TTF" },
+  { "simplifiedchinese", "Fonts\\ARKai_T.ttf" },
+  { "traditionalchinese", "Fonts\\bLEI00D.ttf" },
+}
 
 local fonts = {}
 local serial = 0
@@ -149,8 +158,21 @@ function UI.Font(role, size, flags)
   local font = fonts[key]
   if font then return font end
   serial = serial + 1
-  font = CreateFont("NorgannonCoreFont" .. serial)
-  font:SetFont(FILES[role] or FILES.body, size, flags or "")
+  local file = FILES[role] or FILES.body
+  -- a family, so names in other scripts draw: the game fills each letter our font lacks from its member for that alphabet
+  local createFamily = rawget(_G, "CreateFontFamily")   -- read raw: a client without it just keeps the one font
+  if not CJK and createFamily then
+    local members = { { alphabet = "roman", file = file, height = size, flags = flags or "" } }
+    for _, f in ipairs(FALLBACK) do
+      members[#members + 1] = { alphabet = f[1], file = ((role == "bold" or (role == "title" and f[1] == "russian")) and f[3]) or f[2], height = size, flags = flags or "" }
+    end
+    local ok, family = pcall(createFamily, "NorgannonCoreFont" .. serial, members)
+    if ok and family then font = family end
+  end
+  if not font then
+    font = CreateFont("NorgannonCoreFont" .. serial .. "b")
+    font:SetFont(file, size, flags or "")
+  end
   font:SetShadowOffset(1, -1)
   font:SetShadowColor(0, 0, 0, .9)
   fonts[key] = font

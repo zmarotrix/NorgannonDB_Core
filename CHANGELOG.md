@@ -2,6 +2,10 @@
 
 Earlier versions are in the git history.
 
+## 1.40.1 (2026-11-28)
+
+- **Names in other alphabets.** Korean, Chinese and Cyrillic names now draw in every suite window and frame instead of empty boxes. The suite's fonts only have Latin letters, so the game's own fonts fill in the rest.
+
 ## 1.40.0 (2026-11-25)
 
 - For add-ons: side tabs can have a divider above them, a caption, a dot and a ring of progress, and a list that changes (`:SetItems`). `UI.ItemSlot:SetNeed(have, need)` fills an item's icon as you gather it. `window:HeaderSlot(width)` is a place in the title bar. `UI.Empty` is what an empty page says, with the button that helps. `UI.CopyBox` shows text ready to copy.
